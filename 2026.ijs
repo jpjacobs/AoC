@@ -32,5 +32,31 @@ NB. Daily solutions:
   p2=: [: p1 (/: (|.1|.c)&i.) NB. first sort into optimal order, then p1
   0
 }}
+
+3 day {{ NB. Foggy Forest
+  par=: ];._2
+  NB. Part one: how many squares have trees at 4 corners;
+  NB. all would be +/*:i.$par io''=924490
+  NB. Part 2: also "rotated" squares; keep squares as is, define addrot for getting all rotations.
+  p =: {{
+    'h w'=.$y[l=.,y  NB. Dimensions and linearised field
+    NB. Optim of p1 doesn't work as starting corner differs between rots.
+    sqc=. 4#,:i. h*w NB. init list of square corners, size 1x1
+    NB. TODO try other ordering too (corners=col/squares is rows)
+    NB. update squares to next bigger size: add offsets+filter outside
+    NB.     filt bot right in & top right remains on same row.
+    NB. prob could make faster by counting to mask instead of verifying.
+    upd =. ((]#"1~((h*w)>{:@])*.=&(w <.@:%~ 1&{)) (0 1,w,w+1) +])
+    addrot =. ]`(([:,/+/)"1 ((,-@|.)1,w) */ [:i.[:-~/2{.{."1)@.(x-1)
+    ct=. 0 NB. start count at 0
+    while. {:$sqc=. upd sqc do.
+      ct=.ct++/'#'*./@:=l{~addrot sqc NB. count squares, all vert have tree.
+    end.
+  }}
+  p1=: 1 p par
+  p2=: 2 p par
+  0
+}}
+run 3
 NB. echo 'To run day 1-12, execute:',LF2,'   run >:i.12'
 NB. vim: ts=2 sw=2 et fdm=marker foldmarker={{,}}
