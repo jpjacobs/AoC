@@ -260,6 +260,7 @@ p2 =:{{
   NB. id,fil,spc -> insert id,fil,spcorig-spcnew
   for_f. i.-#fil do.               NB. try moving f, large id's first
     NB. both spc and fil per file index; so order spc for lookup
+    NB. TODO: Wrong
     pos=. (e=.f{fil) (i.&1)@:<: (ids{spc) NB. first space large enough
     if. pos >: ids i. f do.
       continue.
@@ -564,9 +565,10 @@ v^^>>><<^^<>>^v^<v^vv<>v^<<>^<^v^v><^<<<><<^<v><v<>vv>>v><v^<vv<>v^<<^
 0
 }}
 16 day {{ NB. Reindeer Maze
+NB. TODO: fix: p1's output looks off.
 NB. Part 1: Find lowest scoring path, with steps being 1 and turns being 1000 points.
 NB. Begs for a recursive approach; but turned out to crash JAndroid...
-NB. Graph of spaces is not enough, as extra cost for turns is to be takeo into account. So I'll split the graph in 4 parts (one for each direction) having connections only to the same spot in two neighbouring planes (i.e. the same spot in the original graph, but facing different directions).
+NB. Graph of spaces is not enough, as extra cost for turns is to be taken into account. So I'll split the graph in 4 parts (one for each direction) having connections only to the same spot in two neighbouring planes (i.e. the same spot in the original graph, but facing different directions).
 sh=: 4 2 $ 0 1 1 0 0 _1 _1 0 NB. shifts >v<^
 p1=: {{
   NB. Get positions of S, E and spaces in field
@@ -859,13 +861,13 @@ num =: {{
 }}
 NB. Tried num as for pos but need to go cache, too slow!
 p2=: {{ NB. Filtering d with part 1 is slower!
-  'T D'=. par y NB. Global so less passing around
+  'T D'=: par y NB. Global so less passing around
   NB. Thought of initialising K to T, but wrong, as some towels are combinations of others... so initialise empty
   K=: s:''[V=:0$0 NB. Keys;vals stored chunks encountered
   V=: 0$0         NB. corresponding values
   M=: 10 T. 0     NB. mutex for updating
   NB. +/ ; num t.0@> d NB. bugs ahead! Inconsistent results with j 9.6 Anyhow does not seem much faster...
-  +/ num@> d
+  +/ num@> D
 }}
 tst=:{{)n
 r, wr, b, g, bwu, rb, gb, br
@@ -938,8 +940,78 @@ tst=:{{)n
 }}
 0
 }}
+21 day {{ NB. Keypad Conundrum
+NB. Part 1: enter code on keypad a by robot controlled by keypad b, controlled by a robot using kpb, controlled by robot using kpb, controlled by you
+NB. so kpd<kpr<kpr<kpr find shortest seq to enter code, calc complexity:
+cmplx =: ".@:}:@[ , #@] NB. complexity; x code, y enc
+dirs=: ' v^',:' ><' NB. so _1 indexes ^<, +1 v>
+NB. Note: pointer starts on A, and returns to A, so char independent. Order doesn't really matter, as has to be reversed anyhow.
+kpd=: ];._1 '.789.456.123. 0A' NB. keypad door
+kpr=: ];._1 '. ^A.<v>'         NB. keypad robot
+NB. shortest dirs for all codes y at once on keypad x; returns ^<v>A
+NB. Correct, but: should consider all possible combinations because they can result in longer or shorter sequences later
+shc =: {{
+  NB. TODO: improve: only search unique transitions; however, only 2/20 duplicated at kpd; will be more in kpr.
+  NB. Absolute coords don't matter...
+  co =.(#: i.@(*/))@$ x NB. Coordinates w.r.t. keypad
+  NB. 2 diff coord from code index, add A for start ind
+  NB. rem: use v L:0 to work on each box for sh and result
+  sh =.|:@(2 -~/\ co{~(,x)i.'A',])L:0 y NB. Shifts
+  NB. convert shifts to char lists with av
+  NB. dirs&([: (#~ (=<./)@:(#@>))@:av (1,~|@]) ([ #&, 'A',.~])&|: ({~*)"1)L:0 sh
+  NB. dirs&([: (#~ (=<./)@:(#@>))@:tv (1,~|@]) ([ #&, 'A',.~])&|: ({~*)"1)L:0 sh
+  NB. no all/two versions
+  NB. order depending on x to avoid blocked square
+  ord =. |.^:(2=#x) '^<>v' NB. if kpd: down first, else up first
+  dirs&(' ' -.~ 'A' ,@,.~ |@] (/:ord&i.)@#"1&|: ({~*)"1)L: 0 sh
+}}
+NB. All variants of shortest code; y: code
+NB. rav raz at L1 cart   uniq perm code with  A cut by A
+av =: ,@(;L:1)@:{@:(<@(~.@:(A.~ i.@!@#)@}:<@,"1 {:);.2)
+tv =: ,@(;L:1)@:{@:(<@(           < , |.@}:<@,"1 {:);.2)
+NB. too slow.
+pp =: [: (cmplx&> kpr shc^:2 kpd&shc) <;._2
+shcs=: {{ NB. short shc; x kp, y list of digraphs
+  co =.(#: i.@(*/))@$ x NB. Coordinates w.r.t. keypad
+  NB. Shifts for each digraph
+  sh =.<@|:@(2 -~/\ co{~(,x)i.])"1 y
+  NB. if kpd: down first, else up first
+  ord =. |.^:(2=#x) '^<>v'
+  dirs&(' ' -.~ 'A' ,@,.~ |@] (/:ord&i.)@#"1&|: ({~*)"1)L: 0 sh
+  NB. ret boxed shifts for each digraph
+}}
+
+ppp=: {{ NB. y=boxed inputs. now, just str.
+  cur=. kpd shcs 'A',y-.LF
+  NB. each it indep. for each A fret chunk, find best enc; recurses
+  2&opt ;. 2 cur
+}}
+NB. opt: x: list of keypads, LIFO; y: codes, in line, no leading A, split by A's.
+opt =: {{
+  if. #x do.
+    'udg i'=. (~.@; ([,&<i.L:0) ]) ({:x) shcs 'A',y-LF
+    NB. unique digraphs and inds
+    NB. TODO: Think out how to handle different options for same digraph
+    cur =. (<@~.@(A.~ i.@!@#));._2 udg NB. all dir perms
+    (}:x) opt cur
+  else. 
+    NB. return best found for each
+  end.
+}}
+
+NB. TODO: direct approach, keeping all possible seq not feasible. work backwards instead; make for each kp from user to door a table of transitions between buttons indicating their weight (in user keypad commands) to find the bt seq for each transition at the next level; then work the other way, and simply pick the best transitions for the code
+tst=:{{)n
+029A
+980A
+179A
+456A
+379A
+}}
+NB. 265196 too high
+0
+}}
 
 NB. temporary storage
-echo run 20
-NB. cocurrent'd20'[load'~A/2024.ijs'
+echo run 21
+NB. cocurrent'd21'[load'~A/2024.ijs'
 NB. vim: ts=2 sw=2 et fdm=marker foldmarker={{,}}
